@@ -252,10 +252,16 @@ def _serve() -> None:
 
                 cfg = payload
                 t0 = time.time()
+                kv_bytes = int(cfg["kv_cache_gb"] * 2**30)
+                # The KV cache size is fixed by kv_cache_memory_bytes. gpu_memory_utilization is then only
+                # vLLM's start-up check ("free memory >= utilization x total"); its default of 0.92 would
+                # refuse to start next to a trainer on the same GPU, so state our real footprint instead.
+                free, total = torch.cuda.mem_get_info(0)
+                util = min(0.92, (kv_bytes + cfg.get("overhead_gb", 12) * 2**30) / total)
                 llm = LLM(
                     model=cfg["model"], dtype="bfloat16", tensor_parallel_size=1, seed=cfg["seed"],
                     max_model_len=cfg["max_model_len"], max_num_seqs=cfg["max_num_seqs"],
-                    kv_cache_memory_bytes=int(cfg["kv_cache_gb"] * 2**30), enable_prefix_caching=True,
+                    kv_cache_memory_bytes=kv_bytes, gpu_memory_utilization=util, enable_prefix_caching=True,
                 )
                 conn.send(("ok", {"load_s": time.time() - t0, "pid": os.getpid(),
                                   "gpu": torch.cuda.get_device_name(0)}))

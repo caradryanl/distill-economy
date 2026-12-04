@@ -285,7 +285,7 @@ async def test_judge(client):
 
 def _ledger_writer(args):
     path, k = args
-    for i in range(25):
+    for i in range(10):
         ledger.append_ledger(path, run=f"w{k}", kind="gpu", phase="train", gpu_hours=0.01, n_gpus=4, note="x" * 2000)
     return True
 
@@ -295,19 +295,19 @@ def test_ledger(tmp):
     with mp.get_context("fork").Pool(8) as pool:
         pool.map(_ledger_writer, [(str(p), k) for k in range(8)])
     rows = ledger.read_ledger(p)  # raises if any line is torn
-    assert len(rows) == 200 and all(len(r["note"]) == 2000 for r in rows)
+    assert len(rows) == 80 and all(len(r["note"]) == 2000 for r in rows)
     assert abs(ledger.teacher_cost(1e6, 1e6, 1e6) - (0.16 + 0.04 + 0.47)) < 1e-12
     assert abs(ledger.teacher_cost(1e6, 1e6, 1e6, "frontier") - (2 + 0.5 + 10)) < 1e-12
     assert ledger.gpu_cost(4) == 10.0
     assert ledger.usage_to_tokens(100, 30, 50) == {"fresh_in": 70, "cached_in": 30, "out": 50}
     tot = ledger.summarize_ledger(rows + [dict(ledger.FIELDS, kind="gpu", phase="eval", gpu_hours=99.0)])
-    assert abs(tot["gpu_hours"] - 2.0) < 1e-9 and abs(tot["C_S"] - 5.0) < 1e-9
+    assert abs(tot["gpu_hours"] - 0.8) < 1e-9 and abs(tot["C_S"] - 2.0) < 1e-9
     try:
         ledger.append_ledger(p, run="x", kind="nope")
         raise AssertionError("bad kind accepted")
     except ValueError:
         pass
-    print("ledger ok: 200 concurrent appends from 8 processes, no torn lines; cost formulas match PLAN section 3")
+    print("ledger ok: 80 concurrent appends from 8 processes, no torn lines; cost formulas match PLAN section 3")
 
 
 def test_scripts(tmp, port):

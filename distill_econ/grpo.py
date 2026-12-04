@@ -191,8 +191,8 @@ def main() -> None:
     assert n_eps % a.updates_per_step == 0, "episodes per rank must divide evenly over updates"
     out = Path(a.out)
     run = a.run_name or out.name
+    out.mkdir(parents=True, exist_ok=True)  # every rank writes its own rollout / engine logs here
     if info.is_main:
-        out.mkdir(parents=True, exist_ok=True)
         (out / "config.json").write_text(json.dumps(vars(a), indent=2))
 
     tok = AutoTokenizer.from_pretrained(a.model)

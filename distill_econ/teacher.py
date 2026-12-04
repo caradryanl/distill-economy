@@ -299,8 +299,10 @@ async def collect(
                         f.write(json.dumps({"task_id": tid, "attempt": attempt, "error": repr(e)[:2000],
                                             "usage": partial}) + "\n")
                     if partial["requests"]:
-                        append_ledger(ledger_path, run=run, kind="teacher", phase=phase,
-                                      note=f"aborted {tid} attempt {attempt}", **_ledger_fields(partial))
+                        # in a thread: an append can take ~0.5 s when the NFS server is busy
+                        await asyncio.to_thread(
+                            append_ledger, ledger_path, run=run, kind="teacher", phase=phase,
+                            note=f"aborted {tid} attempt {attempt}", **_ledger_fields(partial))
                 return
         rec["eval"] = evaluate_record(task, rec)
         line = json.dumps(rec, ensure_ascii=False) + "\n"
@@ -308,8 +310,9 @@ async def collect(
             with open(out_path, "a") as f:
                 f.write(line)
                 f.flush()
-            append_ledger(ledger_path, run=run, kind="teacher", phase=phase, wall_s=rec["wall_s"],
-                          note=f"{tid} attempt {attempt}", **_ledger_fields(rec["usage"]))
+            await asyncio.to_thread(
+                append_ledger, ledger_path, run=run, kind="teacher", phase=phase, wall_s=rec["wall_s"],
+                note=f"{tid} attempt {attempt}", **_ledger_fields(rec["usage"]))
             stats["done"] += 1
             stats["valid"] += int(rec["eval"]["valid"])
             add_usage(stats["usage"], rec["usage"])

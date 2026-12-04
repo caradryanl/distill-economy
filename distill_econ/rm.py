@@ -330,13 +330,14 @@ def main() -> None:
 
     # held-out pair accuracy (collective forwards: equal count on every rank)
     model.eval()
-    n_val = len(val_b) // W
+    n_val = -(-len(val_b) // W)  # ceil: ranks past the end re-run row 0 with weight 0 to stay in step
     agg = torch.zeros(3, device=dev)
     with torch.no_grad():
         for k in range(n_val):
-            b = val_b[k * W + info.rank]
+            j = k * W + info.rank
+            b = val_b[j] if j < len(val_b) else val_b[0]
             loss, acc = forward(b)
-            n = len(b["tails"])
+            n = len(b["tails"]) if j < len(val_b) else 0
             agg += torch.tensor([loss.item() * n, acc.item() * n, n], device=dev)
     dist.all_reduce(agg, op=dist.ReduceOp.SUM)
     val = {"val_loss": (agg[0] / agg[2]).item() if agg[2] > 0 else None,

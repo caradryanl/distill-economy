@@ -20,6 +20,7 @@ segment if there is one, otherwise the last token of the act segment. Both are
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 
@@ -48,6 +49,18 @@ def _tojson(obj) -> str:
     return json.dumps(obj, ensure_ascii=False)
 
 
+# BFCL function docs carry a "response" schema (what the function returns). It is ~30% of the
+# tool block. Whether the student sees it is set to match what the teacher's server puts in the
+# teacher's prompt (DECISIONS F6).
+KEEP_RESPONSE_SCHEMA = os.environ.get("DISTILL_KEEP_RESPONSE_SCHEMA", "0") == "1"
+
+
+def _tool_view(tool: dict) -> dict:
+    if KEEP_RESPONSE_SCHEMA or "response" not in tool.get("function", {}):
+        return tool
+    return {**tool, "function": {k: v for k, v in tool["function"].items() if k != "response"}}
+
+
 @dataclass
 class Seg:
     kind: str  # "ctx" | "act" | "obs"
@@ -63,7 +76,7 @@ class Seg:
 
 def render_system(tools: list[dict]) -> str:
     return (
-        IM_START + "system\n" + _TOOLS_HEAD + "".join("\n" + _tojson(t) for t in tools) + _TOOLS_TAIL + IM_END + "\n"
+        IM_START + "system\n" + _TOOLS_HEAD + "".join("\n" + _tojson(_tool_view(t)) for t in tools) + _TOOLS_TAIL + IM_END + "\n"
     )
 
 
@@ -74,7 +87,7 @@ def render_user_turn(messages: list[dict], new_tools: list[dict] | None = None) 
     for i, m in enumerate(messages):
         content = m["content"]
         if i == 0 and new_tools:
-            content = "<tools>" + "".join("\n" + _tojson(t) for t in new_tools) + "\n</tools>\n" + content
+            content = "<tools>" + "".join("\n" + _tojson(_tool_view(t)) for t in new_tools) + "\n</tools>\n" + content
         out.append(IM_START + m["role"] + "\n" + content + IM_END + "\n")
     return "".join(out)
 
