@@ -1,0 +1,19 @@
+# distill-economy — top-level dependencies of the `distill` env (Python 3.12).
+# Install with scripts/setup_env.sh (bfcl-eval is added there with --no-deps, see DECISIONS I7).
+# Exact resolved versions of everything: requirements.lock.txt (pip freeze of the working env).
+vllm==0.34.0            # pins torch==2.14.0 and a compatible transformers
+liger-kernel==0.8.5
+accelerate
+peft
+datasets
+openai
+httpx
+pandas
+tabulate
+tenacity
+tqdm
+matplotlib
+huggingface_hub[cli]
+# runtime deps of bfcl-eval's simulated APIs that --no-deps skips
+mpmath
+overrides

@@ -1,0 +1,12 @@
+secrets/
+logs/
+runs/
+communication.md
+data/teacher/
+data/alg1/
+data/alg2/
+data/cache/
+__pycache__/
+*.pyc
+*.lock
+!requirements.lock.txt
